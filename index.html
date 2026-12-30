@@ -490,20 +490,38 @@
             </select>
           </label>
         </div>
+
         <label class="block space-y-1">
           <span class="text-xs font-bold text-slate-500 dark:text-slate-400">スポット名</span>
           <input id="spotNameInput" type="text" placeholder="例：支笏湖ポロピナイ" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
         </label>
-        <div class="grid grid-cols-2 gap-3">
-          <label class="block space-y-1">
-            <span class="text-xs font-bold text-slate-500 dark:text-slate-400">緯度 (lat)</span>
-            <input id="spotLatInput" type="number" step="0.0001" placeholder="42.789" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono text-xs">
-          </label>
-          <label class="block space-y-1">
-            <span class="text-xs font-bold text-slate-500 dark:text-slate-400">経度 (lng)</span>
-            <input id="spotLngInput" type="number" step="0.0001" placeholder="141.321" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono text-xs">
-          </label>
-        </div>
+
+        <label class="block space-y-1">
+          <span class="text-xs font-bold text-slate-500 dark:text-slate-400">Googleマップ共有URL / テキスト貼り付け</span>
+          <input id="spotMapPasteInput" type="text" placeholder="例: 支笏湖 ポロピナイ https://www.google.com/maps/place/.../@42.7897,141.3195,15z" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs focus:outline-none focus:ring-2 focus:ring-orange-500/40">
+        </label>
+
+        <label class="block space-y-1">
+          <span class="text-xs font-bold text-slate-500 dark:text-slate-400">Plus Code</span>
+          <input id="spotPlusCodeInput" type="text" placeholder="例: 8Q7X+V8 または PQ86+5R 札幌市" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-orange-500/40">
+        </label>
+
+        <details id="spotCoordsDetails" class="rounded-2xl bg-slate-50/80 dark:bg-slate-900/50 border border-slate-200/80 dark:border-slate-800 px-3.5 py-2.5">
+          <summary class="cursor-pointer text-xs font-bold text-slate-500 dark:text-slate-400 select-none">
+            緯度・経度を手動指定（折りたたみ）
+          </summary>
+          <div class="grid grid-cols-2 gap-3 pt-3">
+            <label class="block space-y-1">
+              <span class="text-[11px] font-bold text-slate-500 dark:text-slate-400">緯度 (lat)</span>
+              <input id="spotLatInput" type="number" step="0.0001" placeholder="42.789" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-xs">
+            </label>
+            <label class="block space-y-1">
+              <span class="text-[11px] font-bold text-slate-500 dark:text-slate-400">経度 (lng)</span>
+              <input id="spotLngInput" type="number" step="0.0001" placeholder="141.321" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-xs">
+            </label>
+          </div>
+        </details>
+
         <label class="block space-y-1">
           <span class="text-xs font-bold text-slate-500 dark:text-slate-400">メモ</span>
           <textarea id="spotMemoInput" rows="2" placeholder="駐車場情報や名物など" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs"></textarea>
@@ -701,6 +719,121 @@
         document.body.removeChild(ta);
       }
 
+      // Open Location Code (Plus Code) 最小デコーダ
+      const OLC_ALPHABET = '23456789CFGHJMPQRVWX';
+      function decodePlusCodeFull(code) {
+        const cleaned = String(code || '').trim().split(/\s+/)[0].toUpperCase();
+        const plusIdx = cleaned.indexOf('+');
+        if (plusIdx < 4 || plusIdx > 8) return null;
+        const body = cleaned.replace(/\+/g, '');
+        if (body.length < 8 || body.length > 11) return null;
+        for (const ch of body) {
+          if (!OLC_ALPHABET.includes(ch)) return null;
+        }
+
+        let latLo = -90, lngLo = -180, latHi = 90, lngHi = 180;
+        let latRes = 20, lngRes = 20;
+
+        for (let i = 0; i < Math.min(body.length, 10); i += 2) {
+          const latVal = OLC_ALPHABET.indexOf(body[i]);
+          const lngVal = OLC_ALPHABET.indexOf(body[i + 1]);
+          if (latVal < 0 || lngVal < 0) return null;
+          latLo += latVal * latRes;
+          lngLo += lngVal * lngRes;
+          latHi = latLo + latRes;
+          lngHi = lngLo + lngRes;
+          latRes /= 20;
+          lngRes /= 20;
+        }
+
+        return {
+          lat: Number(((latLo + latHi) / 2).toFixed(6)),
+          lng: Number(((lngLo + lngHi) / 2).toFixed(6))
+        };
+      }
+
+      async function resolvePlusCodeInput(rawInput) {
+        const trimmed = String(rawInput || '').trim();
+        if (!trimmed) return null;
+
+        const direct = decodePlusCodeFull(trimmed);
+        if (direct) return direct;
+
+        const parts = trimmed.split(/\s+/);
+        const codePart = parts[0].toUpperCase();
+        const areaPart = parts.slice(1).join(' ');
+        if (!codePart.includes('+') || !areaPart) return null;
+
+        try {
+          const res = await fetch(
+            `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(areaPart)}`,
+            { headers: { 'Accept-Language': 'ja' } }
+          );
+          const list = await res.json();
+          if (!Array.isArray(list) || list.length === 0) return null;
+          const refLat = parseFloat(list[0].lat);
+          const refLng = parseFloat(list[0].lon);
+          if (!Number.isFinite(refLat) || !Number.isFinite(refLng)) return null;
+
+          const latGrid = OLC_ALPHABET[Math.floor((refLat + 90) / 20)];
+          const lngGrid = OLC_ALPHABET[Math.floor((refLng + 180) / 20)];
+          return decodePlusCodeFull(`${latGrid}${lngGrid}${codePart}`);
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function parseGoogleMapShareInput(raw) {
+        const text = String(raw || '').trim();
+        if (!text) return null;
+
+        let name = '';
+        let lat = '';
+        let lng = '';
+        let plusCode = '';
+
+        const placeMatch = text.match(/\/maps\/place\/([^/?#]+)/);
+        if (placeMatch) {
+          try {
+            name = decodeURIComponent(placeMatch[1].replace(/\+/g, ' ')).trim();
+          } catch (e) {
+            name = placeMatch[1].replace(/\+/g, ' ').trim();
+          }
+        }
+
+        const atMatch = text.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
+        const bangMatch = text.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/);
+        const qMatch = text.match(/[?&](?:q|query|ll|center)=(-?\d+\.\d+),(-?\d+\.\d+)/);
+        const plainCoordsMatch = text.match(/(?:^|[\s(])(-?\d{1,2}\.\d{3,}),\s*(-?\d{1,3}\.\d{3,})(?:$|[\s),])/);
+
+        const coordMatch = atMatch || bangMatch || qMatch || plainCoordsMatch;
+        if (coordMatch) {
+          lat = Number(parseFloat(coordMatch[1]).toFixed(6));
+          lng = Number(parseFloat(coordMatch[2]).toFixed(6));
+        }
+
+        const fullPlusMatch = text.match(/\b([23456789CFGHJMPQRVWX]{4,8}\+[23456789CFGHJMPQRVWX]{2,3})\b/i);
+        if (fullPlusMatch) {
+          plusCode = fullPlusMatch[1].toUpperCase();
+        } else {
+          const shortPlusMatch = text.match(/\b([23456789CFGHJMPQRVWX]{2,6}\+[23456789CFGHJMPQRVWX]{2,3})(?:\s+([^\n\r]+))?/i);
+          if (shortPlusMatch) {
+            plusCode = shortPlusMatch[2] ? `${shortPlusMatch[1].toUpperCase()} ${shortPlusMatch[2].trim()}` : shortPlusMatch[1].toUpperCase();
+          }
+        }
+
+        if (!name) {
+          const withoutUrl = text.replace(/https?:\/\/\S+/g, '').replace(plusCode, '').trim();
+          const candidate = withoutUrl.split(/[\n\r・|]/)[0]?.trim();
+          if (candidate && !/^-?\d+\.\d+,\s*-?\d+\.\d+$/.test(candidate)) {
+            name = candidate;
+          }
+        }
+
+        const isShortLink = /https?:\/\/(?:maps\.app\.goo\.gl|goo\.gl\/maps)\b/i.test(text);
+        return { name, lat, lng, plusCode, isShortLink };
+      }
+
       // Base64URL UTF-8 安全エンコード/デコード
       function encodePlanToHash(plan) {
         const json = JSON.stringify(plan);
@@ -741,6 +874,7 @@
                     name: s?.name || '名称未設定',
                     lat: s?.lat ?? '',
                     lng: s?.lng ?? '',
+                    plusCode: s?.plusCode || '',
                     memo: s?.memo || ''
                   }))
                 : [];
@@ -800,11 +934,11 @@
                 title: 'Day 1',
                 customRouteUrl: '',
                 spots: [
-                  { time: '08:00', type: '出発', name: '札幌市豊平区 出発', lat: 43.0315, lng: 141.3802, memo: '満タンでスタート。防寒インナー持参。' },
-                  { time: '09:15', type: '景勝地', name: '支笏湖 ポロピナイ', lat: 42.7897, lng: 141.3195, memo: '朝コーヒー休憩。湖畔の景色を確認。' },
-                  { time: '11:30', type: '食事', name: 'きのこ王国 大滝本店', lat: 42.6606, lng: 141.0558, memo: 'きのこ汁と天ぷらそばで昼食。' },
-                  { time: '13:15', type: '給油', name: '洞爺湖温泉街 スタンド', lat: 42.5649, lng: 140.8226, memo: '山間部に入る前に給油しておく。' },
-                  { time: '14:30', type: '宿泊・キャンプ', name: '洞爺水辺の里 財田キャンプ場', lat: 42.6174, lng: 140.8407, memo: 'チェックイン・テント設営。夜は冷え込み注意。' }
+                  { time: '08:00', type: '出発', name: '札幌市豊平区 出発', lat: 43.0315, lng: 141.3802, plusCode: '', memo: '満タンでスタート。防寒インナー持参。' },
+                  { time: '09:15', type: '景勝地', name: '支笏湖 ポロピナイ', lat: 42.7897, lng: 141.3195, plusCode: '', memo: '朝コーヒー休憩。湖畔の景色を確認。' },
+                  { time: '11:30', type: '食事', name: 'きのこ王国 大滝本店', lat: 42.6606, lng: 141.0558, plusCode: '', memo: 'きのこ汁と天ぷらそばで昼食。' },
+                  { time: '13:15', type: '給油', name: '洞爺湖温泉街 スタンド', lat: 42.5649, lng: 140.8226, plusCode: '', memo: '山間部に入る前に給油しておく。' },
+                  { time: '14:30', type: '宿泊・キャンプ', name: '洞爺水辺の里 財田キャンプ場', lat: 42.6174, lng: 140.8407, plusCode: '', memo: 'チェックイン・テント設営。夜は冷え込み注意。' }
                 ],
                 segments: [
                   { customUrl: '', distanceKm: '', durationMin: '', note: '国道453号線ワインディング' },
@@ -817,10 +951,10 @@
                 title: 'Day 2',
                 customRouteUrl: '',
                 spots: [
-                  { time: '08:30', type: '出発', name: '財田キャンプ場 出発', lat: 42.6174, lng: 140.8407, memo: 'ゴミ持ち帰り確認。' },
-                  { time: '10:00', type: '景勝地', name: 'ニセコパノラマライン', lat: 42.8781, lng: 140.6258, memo: '神仙沼付近の残雪・路面状況注意。' },
-                  { time: '12:30', type: '食事', name: '小樽運河周辺 ランチ', lat: 43.1995, lng: 141.0017, memo: '海鮮丼またはあんかけ焼きそば。' },
-                  { time: '15:00', type: '到着', name: '札幌市豊平区 帰着', lat: 43.0315, lng: 141.3802, memo: 'お疲れさまでした！' }
+                  { time: '08:30', type: '出発', name: '財田キャンプ場 出発', lat: 42.6174, lng: 140.8407, plusCode: '', memo: 'ゴミ持ち帰り確認。' },
+                  { time: '10:00', type: '景勝地', name: 'ニセコパノラマライン', lat: 42.8781, lng: 140.6258, plusCode: '', memo: '神仙沼付近の残雪・路面状況注意。' },
+                  { time: '12:30', type: '食事', name: '小樽運河周辺 ランチ', lat: 43.1995, lng: 141.0017, plusCode: '', memo: '海鮮丼またはあんかけ焼きそば。' },
+                  { time: '15:00', type: '到着', name: '札幌市豊平区 帰着', lat: 43.0315, lng: 141.3802, plusCode: '', memo: 'お疲れさまでした！' }
                 ],
                 segments: []
               }
@@ -862,11 +996,11 @@
                 title: 'Day 1',
                 customRouteUrl: '',
                 spots: [
-                  { time: '07:30', type: '出発', name: '札幌 出発', lat: 43.0618, lng: 141.3545, memo: '海沿いの風が気持ちいい早朝スタート。' },
-                  { time: '09:30', type: '景勝地', name: '神威岬', lat: 43.3304, lng: 140.3489, memo: '先端まで徒歩20分。' },
-                  { time: '11:30', type: '食事', name: '積丹 うに丼ランチ', lat: 43.3075, lng: 140.5872, memo: 'シーズン中は混雑するため早めに到着。' },
-                  { time: '14:00', type: '温泉', name: '岬の湯しゃこたん', lat: 43.3144, lng: 140.4278, memo: '露天風呂から日本海を一望。' },
-                  { time: '17:30', type: '到着', name: '札幌 帰着', lat: 43.0618, lng: 141.3545, memo: '' }
+                  { time: '07:30', type: '出発', name: '札幌 出発', lat: 43.0618, lng: 141.3545, plusCode: '', memo: '海沿いの風が気持ちいい早朝スタート。' },
+                  { time: '09:30', type: '景勝地', name: '神威岬', lat: 43.3304, lng: 140.3489, plusCode: '', memo: '先端まで徒歩20分。' },
+                  { time: '11:30', type: '食事', name: '積丹 うに丼ランチ', lat: 43.3075, lng: 140.5872, plusCode: '', memo: 'シーズン中は混雑するため早めに到着。' },
+                  { time: '14:00', type: '温泉', name: '岬の湯しゃこたん', lat: 43.3144, lng: 140.4278, plusCode: '', memo: '露天風呂から日本海を一望。' },
+                  { time: '17:30', type: '到着', name: '札幌 帰着', lat: 43.0618, lng: 141.3545, plusCode: '', memo: '' }
                 ],
                 segments: []
               }
@@ -1205,9 +1339,9 @@
         if (template === 'daytrip') {
           base.meta.tags = ['日帰り'];
           base.days[0].spots = [
-            { time: '08:00', type: '出発', name: '出発地点', lat: 43.0618, lng: 141.3545, memo: '' },
-            { time: '12:00', type: '食事', name: 'ランチスポット', lat: 43.1995, lng: 141.0017, memo: '' },
-            { time: '17:00', type: '到着', name: '帰着地点', lat: 43.0618, lng: 141.3545, memo: '' }
+            { time: '08:00', type: '出発', name: '出発地点', lat: 43.0618, lng: 141.3545, plusCode: '', memo: '' },
+            { time: '12:00', type: '食事', name: 'ランチスポット', lat: 43.1995, lng: 141.0017, plusCode: '', memo: '' },
+            { time: '17:00', type: '到着', name: '帰着地点', lat: 43.0618, lng: 141.3545, plusCode: '', memo: '' }
           ];
           base.packing = [
             { id: uid('pk'), category: 'バイク装備', name: 'レインウェア', done: false },
@@ -1220,8 +1354,8 @@
               title: 'Day 1',
               customRouteUrl: '',
               spots: [
-                { time: '08:30', type: '出発', name: '出発地点', lat: 43.0618, lng: 141.3545, memo: '' },
-                { time: '14:00', type: '宿泊・キャンプ', name: 'キャンプ場', lat: 42.7897, lng: 141.3195, memo: '設営・買い出し' }
+                { time: '08:30', type: '出発', name: '出発地点', lat: 43.0618, lng: 141.3545, plusCode: '', memo: '' },
+                { time: '14:00', type: '宿泊・キャンプ', name: 'キャンプ場', lat: 42.7897, lng: 141.3195, plusCode: '', memo: '設営・買い出し' }
               ],
               segments: []
             },
@@ -1229,8 +1363,8 @@
               title: 'Day 2',
               customRouteUrl: '',
               spots: [
-                { time: '09:00', type: '出発', name: 'キャンプ場', lat: 42.7897, lng: 141.3195, memo: '撤収' },
-                { time: '15:00', type: '到着', name: '帰着地点', lat: 43.0618, lng: 141.3545, memo: '' }
+                { time: '09:00', type: '出発', name: 'キャンプ場', lat: 42.7897, lng: 141.3195, plusCode: '', memo: '撤収' },
+                { time: '15:00', type: '到着', name: '帰着地点', lat: 43.0618, lng: 141.3545, plusCode: '', memo: '' }
               ],
               segments: []
             }
@@ -1471,23 +1605,31 @@
       window.openSpotModal = (idx = null) => {
         editingSpotIndex = idx;
         const day = getActivePlan()?.days[activeDayIndex];
+        const coordsDetails = document.getElementById('spotCoordsDetails');
+        document.getElementById('spotMapPasteInput').value = '';
         if (idx === null) {
           document.getElementById('spotModalTitle').textContent = 'スポットを追加';
           document.getElementById('spotTimeInput').value = '10:00';
           document.getElementById('spotTypeInput').value = '景勝地';
           document.getElementById('spotNameInput').value = '';
+          document.getElementById('spotPlusCodeInput').value = '';
           document.getElementById('spotLatInput').value = '';
           document.getElementById('spotLngInput').value = '';
           document.getElementById('spotMemoInput').value = '';
+          if (coordsDetails) coordsDetails.open = false;
         } else {
           const s = day.spots[idx];
           document.getElementById('spotModalTitle').textContent = 'スポットを編集';
           document.getElementById('spotTimeInput').value = s.time || '';
           document.getElementById('spotTypeInput').value = s.type || '休憩';
           document.getElementById('spotNameInput').value = s.name || '';
+          document.getElementById('spotPlusCodeInput').value = s.plusCode || '';
           document.getElementById('spotLatInput').value = s.lat ?? '';
           document.getElementById('spotLngInput').value = s.lng ?? '';
           document.getElementById('spotMemoInput').value = s.memo || '';
+          if (coordsDetails) {
+            coordsDetails.open = !s.plusCode && (s.lat !== '' || s.lng !== '');
+          }
         }
         window.openModal('spotModal');
       };
@@ -1927,16 +2069,54 @@
           });
         });
 
+        document.getElementById('spotMapPasteInput').addEventListener('input', (e) => {
+          const parsed = parseGoogleMapShareInput(e.target.value);
+          if (!parsed) return;
+
+          const nameEl = document.getElementById('spotNameInput');
+          const plusEl = document.getElementById('spotPlusCodeInput');
+          const latEl = document.getElementById('spotLatInput');
+          const lngEl = document.getElementById('spotLngInput');
+          const detailsEl = document.getElementById('spotCoordsDetails');
+
+          if (parsed.name && !nameEl.value.trim()) nameEl.value = parsed.name;
+          if (parsed.plusCode) plusEl.value = parsed.plusCode;
+          if (parsed.lat !== '' && parsed.lng !== '') {
+            latEl.value = parsed.lat;
+            lngEl.value = parsed.lng;
+            if (detailsEl) detailsEl.open = true;
+          } else if (parsed.isShortLink) {
+            showToast('短縮URLは座標を含まないため、Plus Codeか緯度経度を貼ってください');
+          }
+        });
+
         document.getElementById('addSpotBtn').addEventListener('click', () => window.openSpotModal(null));
-        document.getElementById('saveSpotBtn').addEventListener('click', () => {
+        document.getElementById('saveSpotBtn').addEventListener('click', async () => {
           const day = getActivePlan()?.days[activeDayIndex];
           if (!day) return;
+
+          const plusCodeRaw = document.getElementById('spotPlusCodeInput').value.trim();
+          let lat = document.getElementById('spotLatInput').value ? parseFloat(document.getElementById('spotLatInput').value) : '';
+          let lng = document.getElementById('spotLngInput').value ? parseFloat(document.getElementById('spotLngInput').value) : '';
+
+          if (plusCodeRaw) {
+            const coords = await resolvePlusCodeInput(plusCodeRaw);
+            if (coords) {
+              lat = coords.lat;
+              lng = coords.lng;
+            } else {
+              showToast('Plus Codeを変換できませんでした（緯度経度またはフルコードを確認してください）');
+              return;
+            }
+          }
+
           const spot = {
             time: document.getElementById('spotTimeInput').value || '10:00',
             type: document.getElementById('spotTypeInput').value,
             name: document.getElementById('spotNameInput').value.trim() || '新しいスポット',
-            lat: document.getElementById('spotLatInput').value ? parseFloat(document.getElementById('spotLatInput').value) : '',
-            lng: document.getElementById('spotLngInput').value ? parseFloat(document.getElementById('spotLngInput').value) : '',
+            lat,
+            lng,
+            plusCode: plusCodeRaw,
             memo: document.getElementById('spotMemoInput').value.trim()
           };
           if (editingSpotIndex === null) day.spots.push(spot);
