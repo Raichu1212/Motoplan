@@ -252,9 +252,10 @@
               <span>⛽</span>
               <span>燃料・航続距離シミュレーター設定</span>
             </div>
-            <div class="flex items-center gap-3 text-xs font-mono tabular-nums">
+            <div class="flex flex-wrap items-center gap-3 text-xs font-mono tabular-nums">
               <span id="fuelSummaryDist" class="text-slate-600 dark:text-slate-300">総距離: 0 km</span>
               <span id="fuelSummaryCost" class="text-orange-600 dark:text-amber-400 font-bold">燃料代目安: ¥0</span>
+              <span id="fuelSummaryUnmeasured" class="hidden px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 font-sans text-[10px] font-bold">一部未計測</span>
               <span id="fuelToggleIcon" class="text-slate-400">▾</span>
             </div>
           </button>
@@ -463,7 +464,7 @@
     </div>
   </div>
 
-  <!-- スポット編集モーダル（Plus Code主役 + 緯度経度折りたたみ） -->
+  <!-- スポット編集モーダル（座標取得ボタン + Plus Code主役 + 緯度経度折りたたみ・一括分割対応） -->
   <div id="spotModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white dark:bg-[#111a2e] border border-slate-200 dark:border-slate-700 rounded-3xl w-full max-w-md p-6 shadow-2xl space-y-4">
       <div class="flex items-center justify-between">
@@ -491,10 +492,15 @@
           </label>
         </div>
 
-        <label class="block space-y-1">
+        <div class="space-y-1">
           <span class="text-xs font-bold text-slate-500 dark:text-slate-400">スポット名</span>
-          <input id="spotNameInput" type="text" placeholder="例：支笏湖ポロピナイ" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
-        </label>
+          <div class="flex items-center gap-2">
+            <input id="spotNameInput" type="text" placeholder="例：雨竜町、北海道 / 支笏湖ポロピナイ" class="flex-1 min-w-0 px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-orange-500/40">
+            <button id="geocodeSpotBtn" type="button" class="px-3 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-700 dark:text-sky-300 border border-sky-500/25 text-xs font-bold whitespace-nowrap shrink-0 transition">
+              📍 座標取得
+            </button>
+          </div>
+        </div>
 
         <label class="block space-y-1">
           <span class="text-xs font-bold text-slate-500 dark:text-slate-400">Plus Code</span>
@@ -503,16 +509,16 @@
 
         <details id="spotCoordsDetails" class="rounded-2xl bg-slate-50/80 dark:bg-slate-900/50 border border-slate-200/80 dark:border-slate-800 px-3.5 py-2.5">
           <summary class="cursor-pointer text-xs font-bold text-slate-500 dark:text-slate-400 select-none">
-            緯度・経度を手動指定（折りたたみ）
+            緯度・経度を手動指定（折りたたみ・一括貼付可）
           </summary>
           <div class="grid grid-cols-2 gap-3 pt-3">
             <label class="block space-y-1">
               <span class="text-[11px] font-bold text-slate-500 dark:text-slate-400">緯度 (lat)</span>
-              <input id="spotLatInput" type="number" step="0.0001" placeholder="42.789" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-xs">
+              <input id="spotLatInput" type="text" inputmode="decimal" placeholder="43.699622, 142.646166" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-xs">
             </label>
             <label class="block space-y-1">
               <span class="text-[11px] font-bold text-slate-500 dark:text-slate-400">経度 (lng)</span>
-              <input id="spotLngInput" type="number" step="0.0001" placeholder="141.321" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-xs">
+              <input id="spotLngInput" type="number" step="0.000001" placeholder="142.646166" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono text-xs">
             </label>
           </div>
         </details>
@@ -534,7 +540,7 @@
     <div class="bg-white dark:bg-[#111a2e] border border-slate-200 dark:border-slate-700 rounded-3xl w-full max-w-md p-6 shadow-2xl space-y-4">
       <div class="flex items-center justify-between">
         <h2 class="text-lg font-extrabold">区間ルート設定</h2>
-        <button type="button" onclick="window.closeModal('segmentModal')" class="w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400">✕</button>
+        <button type="button" onclick="window.closeModal('segmentModal')" class="w-8 h-8 rounded-lg hover:bg-slate-100 dark:bg-slate-800 text-slate-400">✕</button>
       </div>
       <p id="segmentModalLabel" class="text-xs font-semibold text-slate-500 dark:text-slate-400"></p>
       <div class="space-y-3 text-sm">
@@ -569,7 +575,7 @@
     <div class="bg-white dark:bg-[#111a2e] border border-slate-200 dark:border-slate-700 rounded-3xl w-full max-w-md p-6 shadow-2xl space-y-4">
       <div class="flex items-center justify-between">
         <h2 class="text-lg font-extrabold">メモ編集</h2>
-        <button type="button" onclick="window.closeModal('noteModal')" class="w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400">✕</button>
+        <button type="button" onclick="window.closeModal('noteModal')" class="w-8 h-8 rounded-lg hover:bg-slate-100 dark:bg-slate-800 text-slate-400">✕</button>
       </div>
       <div class="space-y-3 text-sm">
         <label class="block space-y-1">
@@ -712,8 +718,57 @@
         document.body.removeChild(ta);
       }
 
-      // Open Location Code (Plus Code) 最小デコーダ
+      function hasValidCoords(spot) {
+        if (!spot) return false;
+        const lat = Number(spot.lat);
+        const lng = Number(spot.lng);
+        return spot.lat !== '' && spot.lng !== '' &&
+               spot.lat !== null && spot.lng !== null &&
+               Number.isFinite(lat) && Number.isFinite(lng) &&
+               lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180;
+      }
+
+      function parseLatLngPair(raw) {
+        const text = String(raw || '').trim();
+        const match = text.match(/^\s*(-?\d+(?:\.\d+)?)\s*[,、\s]\s*(-?\d+(?:\.\d+)?)\s*$/);
+        if (!match) return null;
+
+        const lat = parseFloat(match[1]);
+        const lng = parseFloat(match[2]);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+        if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;
+
+        return { lat, lng };
+      }
+
+      async function geocodeSpotName(name) {
+        const q = String(name || '').trim();
+        if (!q) return null;
+        try {
+          const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}`;
+          const res = await fetch(url);
+          if (!res.ok) return null;
+          const list = await res.json();
+          if (!Array.isArray(list) || list.length === 0) return null;
+
+          const lat = parseFloat(list[0].lat);
+          const lng = parseFloat(list[0].lon);
+          if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+
+          return {
+            lat: Number(lat.toFixed(6)),
+            lng: Number(lng.toFixed(6)),
+            displayName: list[0].display_name || ''
+          };
+        } catch (e) {
+          return null;
+        }
+      }
+
+      // Open Location Code (Plus Code) 最小デコーダ + 基準点近傍探索
       const OLC_ALPHABET = '23456789CFGHJMPQRVWX';
+      const OLC_PAIR_RES = [20.0, 1.0, 0.05, 0.0025, 0.000125];
+
       function normalizePlusCodeText(raw) {
         return String(raw || '')
           .replace(/＋/g, '+')
@@ -722,34 +777,78 @@
       }
 
       function decodePlusCodeFull(code) {
-        const cleaned = normalizePlusCodeText(code).split(/\s+/)[0].toUpperCase();
-        const plusIdx = cleaned.indexOf('+');
-        if (plusIdx < 4 || plusIdx > 8) return null;
-        const body = cleaned.replace(/\+/g, '');
+        const token = normalizePlusCodeText(code).split(/\s+/)[0].toUpperCase();
+        const plusIdx = token.indexOf('+');
+        if (plusIdx < 0 || plusIdx > 8 || plusIdx % 2 === 1) return null;
+
+        const normalized = token.replace(/0+(?=\+)/, '');
+        const body = normalized.replace(/\+/g, '');
         if (body.length < 8 || body.length > 11) return null;
         for (const ch of body) {
           if (!OLC_ALPHABET.includes(ch)) return null;
         }
 
-        let latLo = -90, lngLo = -180, latHi = 90, lngHi = 180;
-        let latRes = 20, lngRes = 20;
+        let latLo = -90.0;
+        let lngLo = -180.0;
+        let latRes = 20.0;
+        let lngRes = 20.0;
 
-        for (let i = 0; i < Math.min(body.length, 10); i += 2) {
-          const latVal = OLC_ALPHABET.indexOf(body[i]);
-          const lngVal = OLC_ALPHABET.indexOf(body[i + 1]);
+        const pairCount = Math.min(4, Math.floor(body.length / 2));
+        for (let p = 0; p < pairCount; p++) {
+          const latVal = OLC_ALPHABET.indexOf(body[p * 2]);
+          const lngVal = OLC_ALPHABET.indexOf(body[p * 2 + 1]);
           if (latVal < 0 || lngVal < 0) return null;
-          latLo += latVal * latRes;
-          lngLo += lngVal * lngRes;
-          latHi = latLo + latRes;
-          lngHi = lngLo + lngRes;
-          latRes /= 20;
-          lngRes /= 20;
+          latLo += latVal * OLC_PAIR_RES[p];
+          lngLo += lngVal * OLC_PAIR_RES[p];
+          latRes = OLC_PAIR_RES[p];
+          lngRes = OLC_PAIR_RES[p];
+        }
+
+        let latHi = latLo + latRes;
+        let lngHi = lngLo + lngRes;
+
+        if (body.length > 8) {
+          let gridLatLo = 0.0;
+          let gridLngLo = 0.0;
+          let gridLatRes = 0.000125;
+          let gridLngRes = 0.000125;
+          const rem = body.slice(8);
+          for (let i = 0; i < rem.length; i++) {
+            const val = OLC_ALPHABET.indexOf(rem[i]);
+            if (val < 0) return null;
+            const row = Math.floor(val / 4);
+            const col = val % 4;
+            gridLatRes /= 5;
+            gridLngRes /= 4;
+            gridLatLo += row * gridLatRes;
+            gridLngLo += col * gridLngRes;
+          }
+          latLo += gridLatLo;
+          lngLo += gridLngLo;
+          latHi = latLo + gridLatRes;
+          lngHi = lngLo + gridLngRes;
         }
 
         return {
           lat: Number(((latLo + latHi) / 2).toFixed(6)),
           lng: Number(((lngLo + lngHi) / 2).toFixed(6))
         };
+      }
+
+      function encodeOlcPrefix(lat, lng, length) {
+        let latVal = Math.min(90 * 2 - 1e-12, Math.max(0, lat + 90));
+        let lngVal = Math.min(180 * 2 - 1e-12, Math.max(0, lng + 180));
+        let res = 20;
+        let out = '';
+        for (let i = 0; i < length / 2; i++) {
+          const latDigit = Math.floor(latVal / res);
+          const lngDigit = Math.floor(lngVal / res);
+          latVal -= latDigit * res;
+          lngVal -= lngDigit * res;
+          out += OLC_ALPHABET[latDigit] + OLC_ALPHABET[lngDigit];
+          res /= 20;
+        }
+        return out;
       }
 
       async function resolvePlusCodeInput(rawInput) {
@@ -762,22 +861,41 @@
         const parts = trimmed.split(/\s+/);
         const codePart = parts[0].toUpperCase();
         const areaPart = parts.slice(1).join(' ');
-        if (!codePart.includes('+') || !areaPart) return null;
+        const prefixLen = codePart.indexOf('+');
+        if (prefixLen <= 0 || prefixLen >= 8 || !areaPart) return null;
 
         try {
           const res = await fetch(
-            `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(areaPart)}`,
-            { headers: { 'Accept-Language': 'ja' } }
+            `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(areaPart)}`
           );
+          if (!res.ok) return null;
           const list = await res.json();
           if (!Array.isArray(list) || list.length === 0) return null;
+
           const refLat = parseFloat(list[0].lat);
           const refLng = parseFloat(list[0].lon);
           if (!Number.isFinite(refLat) || !Number.isFinite(refLng)) return null;
 
-          const latGrid = OLC_ALPHABET[Math.floor((refLat + 90) / 20)];
-          const lngGrid = OLC_ALPHABET[Math.floor((refLng + 180) / 20)];
-          return decodePlusCodeFull(`${latGrid}${lngGrid}${codePart}`);
+          const resStep = prefixLen === 4 ? 1.0 : 0.05;
+          let best = null;
+          let bestDist = Infinity;
+
+          for (let dLat = -resStep * 3; dLat <= resStep * 3; dLat += resStep) {
+            for (let dLng = -resStep * 3; dLng <= resStep * 3; dLng += resStep) {
+              const candLat = Math.min(89.9999, Math.max(-89.9999, refLat + dLat));
+              const candLng = ((refLng + dLng + 180) % 360 + 360) % 360 - 180;
+              const fullPrefix = encodeOlcPrefix(candLat, candLng, prefixLen);
+              const decoded = decodePlusCodeFull(`${fullPrefix}${codePart}`);
+              if (!decoded) continue;
+
+              const dist = Math.hypot(decoded.lat - refLat, decoded.lng - refLng);
+              if (dist < bestDist) {
+                bestDist = dist;
+                best = decoded;
+              }
+            }
+          }
+          return best;
         } catch (e) {
           return null;
         }
@@ -1029,15 +1147,23 @@
         const from = day.spots[segIndex];
         const to = day.spots[segIndex + 1];
         const seg = (day.segments && day.segments[segIndex]) || {};
+
         const manualDist = parseFloat(seg.distanceKm);
-        const dist = Number.isFinite(manualDist) && manualDist > 0
+        const hasManualDist = seg.distanceKm !== '' && seg.distanceKm !== undefined && Number.isFinite(manualDist) && manualDist > 0;
+        const canCalcDist = hasValidCoords(from) && hasValidCoords(to);
+
+        const dist = hasManualDist
           ? manualDist
-          : haversineKm(from.lat, from.lng, to.lat, to.lng);
+          : (canCalcDist ? haversineKm(from.lat, from.lng, to.lat, to.lng) : null);
+
+        const isMeasured = dist !== null && Number.isFinite(dist);
+
         const manualDur = parseInt(seg.durationMin, 10);
-        const dur = Number.isFinite(manualDur) && manualDur > 0
+        const dur = (seg.durationMin !== '' && seg.durationMin !== undefined && Number.isFinite(manualDur) && manualDur > 0)
           ? manualDur
-          : Math.max(5, Math.round((dist / 45) * 60));
-        return { dist, dur, seg };
+          : (isMeasured ? Math.max(5, Math.round((dist / 45) * 60)) : null);
+
+        return { dist, dur, seg, isMeasured };
       }
 
       function calcPlanStats(plan) {
@@ -1046,7 +1172,8 @@
         (plan.days || []).forEach(d => {
           spots += (d.spots || []).length;
           for (let i = 0; i < (d.spots || []).length - 1; i++) {
-            distance += getSegmentMetrics(d, i).dist;
+            const m = getSegmentMetrics(d, i);
+            if (m.isMeasured) distance += m.dist;
           }
         });
         return { days: (plan.days || []).length, spots, distance: Math.round(distance) };
@@ -1054,7 +1181,7 @@
 
       // GoogleマップURL生成
       function buildGmapsPointUrl(spot) {
-        if (spot.lat !== '' && spot.lng !== '' && spot.lat !== null && spot.lng !== null) {
+        if (hasValidCoords(spot)) {
           return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${spot.lat},${spot.lng}`)}`;
         }
         return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(spot.name || '')}`;
@@ -1062,8 +1189,8 @@
 
       function buildGmapsSegmentUrl(from, to, customUrl) {
         if (customUrl && customUrl.trim()) return customUrl.trim();
-        const o = (from.lat !== '' && from.lng !== '') ? `${from.lat},${from.lng}` : (from.name || '');
-        const d = (to.lat !== '' && to.lng !== '') ? `${to.lat},${to.lng}` : (to.name || '');
+        const o = hasValidCoords(from) ? `${from.lat},${from.lng}` : (from.name || '');
+        const d = hasValidCoords(to) ? `${to.lat},${to.lng}` : (to.name || '');
         return `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(o)}&destination=${encodeURIComponent(d)}&travelmode=driving`;
       }
 
@@ -1071,7 +1198,7 @@
         if (day.customRouteUrl && day.customRouteUrl.trim()) return day.customRouteUrl.trim();
         const spots = day.spots || [];
         if (spots.length < 2) return 'https://www.google.com/maps';
-        const fmt = s => (s.lat !== '' && s.lng !== '') ? `${s.lat},${s.lng}` : (s.name || '');
+        const fmt = s => hasValidCoords(s) ? `${s.lat},${s.lng}` : (s.name || '');
         const origin = fmt(spots[0]);
         const dest = fmt(spots[spots.length - 1]);
         const wps = spots.slice(1, -1).map(fmt).join('|');
@@ -1391,21 +1518,29 @@
         const fuel = plan.fuel;
         let remainingL = fuel.tank;
         let totalDist = 0;
+        let unmeasuredCount = 0;
 
+        const unmeasuredEl = document.getElementById('fuelSummaryUnmeasured');
         const container = document.getElementById('timelineContainer');
+
         if (!day.spots || day.spots.length === 0) {
           container.innerHTML = `<div class="bg-white dark:bg-[#111a2e] border border-dashed border-slate-300 dark:border-slate-700 rounded-2xl p-10 text-center text-sm text-slate-400">スポットがまだありません。下のボタンから追加してください。</div>`;
           document.getElementById('fuelSummaryDist').textContent = '総距離: 0 km';
           document.getElementById('fuelSummaryCost').textContent = '燃料代目安: ¥0';
+          if (unmeasuredEl) unmeasuredEl.classList.add('hidden');
           return;
         }
 
         let html = '';
         day.spots.forEach((spot, i) => {
           if (i > 0) {
-            const { dist } = getSegmentMetrics(day, i - 1);
-            totalDist += dist;
-            remainingL -= dist / Math.max(1, fuel.mpg);
+            const segMetrics = getSegmentMetrics(day, i - 1);
+            if (segMetrics.isMeasured) {
+              totalDist += segMetrics.dist;
+              remainingL -= segMetrics.dist / Math.max(1, fuel.mpg);
+            } else {
+              unmeasuredCount += 1;
+            }
           }
           if (spot.type === '給油') remainingL = fuel.tank;
 
@@ -1458,15 +1593,19 @@
           `;
 
           if (i < day.spots.length - 1) {
-            const { dist, dur, seg } = getSegmentMetrics(day, i);
+            const { dist, dur, seg, isMeasured } = getSegmentMetrics(day, i);
             const next = day.spots[i + 1];
             const url = buildGmapsSegmentUrl(spot, next, seg.customUrl);
+            const metricLabel = isMeasured
+              ? `↓ ${dist} km / 約${dur}分`
+              : `↓ 未計測（緯度経度または区間設定を入力）`;
+
             html += `
               <div class="pl-5 sm:pl-8 flex items-center gap-2">
                 <div class="w-0.5 h-8 bg-slate-300 dark:bg-slate-700 shrink-0"></div>
                 <div class="flex-1 flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-slate-100/80 dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-800 text-[11px]">
                   <div class="flex flex-wrap items-center gap-2 font-mono tabular-nums text-slate-600 dark:text-slate-300">
-                    <span>↓ ${dist} km / 約${dur}分</span>
+                    <span class="${isMeasured ? '' : 'text-amber-600 dark:text-amber-400 font-sans font-bold'}">${metricLabel}</span>
                     ${seg.customUrl ? '<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-600 dark:text-amber-400 font-sans font-bold text-[10px]">★カスタム</span>' : ''}
                     ${seg.note ? `<span class="font-sans text-slate-500 dark:text-slate-400">（${escapeHtml(seg.note)}）</span>` : ''}
                   </div>
@@ -1484,6 +1623,10 @@
         const fuelCost = Math.round((totalDist / Math.max(1, fuel.mpg)) * fuel.price);
         document.getElementById('fuelSummaryDist').textContent = `総距離: ${Math.round(totalDist)} km`;
         document.getElementById('fuelSummaryCost').textContent = `燃料代目安: ¥${fuelCost.toLocaleString()}`;
+        if (unmeasuredEl) {
+          unmeasuredEl.textContent = `一部未計測 (${unmeasuredCount}区間)`;
+          unmeasuredEl.classList.toggle('hidden', unmeasuredCount === 0);
+        }
       }
 
       window.selectDay = (idx) => { activeDayIndex = idx; highlightedSegIndex = null; renderScheduleTab(); };
@@ -1617,14 +1760,17 @@
 
         list.innerHTML = day.spots.slice(0, -1).map((from, i) => {
           const to = day.spots[i + 1];
-          const { dist, dur, seg } = getSegmentMetrics(day, i);
+          const { dist, dur, seg, isMeasured } = getSegmentMetrics(day, i);
           const isHl = highlightedSegIndex === i;
           const url = buildGmapsSegmentUrl(from, to, seg.customUrl);
+          const summaryText = isMeasured
+            ? `約 ${dist} km / 約 ${dur} 分`
+            : '未計測';
           return `
             <div onclick="window.highlightSegmentOnMap(${i})" class="cursor-pointer rounded-xl border p-3 flex flex-wrap items-center justify-between gap-2 transition ${isHl ? 'border-cyan-400 bg-cyan-500/10' : 'border-slate-200 dark:border-slate-800 hover:border-orange-500/50'}">
               <div class="space-y-0.5">
                 <div class="text-xs font-bold">区間 ${i + 1}: ${escapeHtml(from.name)} → ${escapeHtml(to.name)}</div>
-                <div class="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">約 ${dist} km / 約 ${dur} 分 ${seg.customUrl ? '・★カスタム' : ''}</div>
+                <div class="text-[11px] font-mono tabular-nums ${isMeasured ? 'text-slate-500 dark:text-slate-400' : 'text-amber-600 dark:text-amber-400 font-sans font-bold'}">${summaryText} ${seg.customUrl ? '・★カスタム' : ''}</div>
               </div>
               <a href="${url}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="px-3 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 text-sky-700 dark:text-sky-300 text-xs font-bold">
                 🧭 Googleマップ
@@ -1650,14 +1796,14 @@
         leafletMap.invalidateSize();
         leafletLayerGroup.clearLayers();
 
-        const validSpots = day.spots.filter(s => s.lat !== '' && s.lng !== '' && Number.isFinite(Number(s.lat)) && Number.isFinite(Number(s.lng)));
+        const validSpots = day.spots.filter(s => hasValidCoords(s));
         if (validSpots.length === 0) return;
 
         const bounds = [];
         for (let i = 0; i < day.spots.length - 1; i++) {
           const a = day.spots[i];
           const b = day.spots[i + 1];
-          if ([a.lat, a.lng, b.lat, b.lng].every(v => v !== '' && Number.isFinite(Number(v)))) {
+          if (hasValidCoords(a) && hasValidCoords(b)) {
             const isHl = highlightedSegIndex === i;
             L.polyline([[Number(a.lat), Number(a.lng)], [Number(b.lat), Number(b.lng)]], {
               color: isHl ? '#06b6d4' : '#f97316',
@@ -1684,7 +1830,7 @@
         if (highlightedSegIndex !== null && day.spots[highlightedSegIndex] && day.spots[highlightedSegIndex + 1]) {
           const a = day.spots[highlightedSegIndex];
           const b = day.spots[highlightedSegIndex + 1];
-          if ([a.lat, a.lng, b.lat, b.lng].every(v => v !== '' && Number.isFinite(Number(v)))) {
+          if (hasValidCoords(a) && hasValidCoords(b)) {
             leafletMap.fitBounds([[Number(a.lat), Number(a.lng)], [Number(b.lat), Number(b.lng)]], { padding: [50, 50] });
           }
         } else if (bounds.length > 0) {
@@ -2017,14 +2163,89 @@
           });
         });
 
+        // 地名から座標取得ボタン
+        const geocodeBtn = document.getElementById('geocodeSpotBtn');
+        if (geocodeBtn) {
+          geocodeBtn.addEventListener('click', async () => {
+            const nameEl = document.getElementById('spotNameInput');
+            const query = nameEl.value.trim();
+            if (!query) {
+              showToast('先にスポット名（地名）を入力してください');
+              nameEl.focus();
+              return;
+            }
+
+            const prevText = geocodeBtn.textContent;
+            geocodeBtn.disabled = true;
+            geocodeBtn.textContent = '取得中...';
+
+            const coords = await geocodeSpotName(query);
+
+            geocodeBtn.disabled = false;
+            geocodeBtn.textContent = prevText;
+
+            if (!coords) {
+              showToast('座標が見つかりませんでした。折りたたみから手動入力してください');
+              const detailsEl = document.getElementById('spotCoordsDetails');
+              if (detailsEl) detailsEl.open = true;
+              return;
+            }
+
+            document.getElementById('spotLatInput').value = coords.lat;
+            document.getElementById('spotLngInput').value = coords.lng;
+            const detailsEl = document.getElementById('spotCoordsDetails');
+            if (detailsEl) detailsEl.open = true;
+            showToast(`座標を取得しました (${coords.lat}, ${coords.lng})`);
+          });
+        }
+
+        // spotLatInput への「lat, lng」一括貼り付け・自動分割
+        const latInput = document.getElementById('spotLatInput');
+        const lngInput = document.getElementById('spotLngInput');
+
+        function applyLatLngFromInput(rawValue) {
+          if (!latInput || !lngInput) return false;
+          const pair = parseLatLngPair(rawValue);
+          if (!pair) return false;
+
+          latInput.value = pair.lat;
+          lngInput.value = pair.lng;
+          showToast(`座標を分割しました (${pair.lat}, ${pair.lng})`);
+          return true;
+        }
+
+        if (latInput && lngInput) {
+          latInput.addEventListener('input', (e) => {
+            applyLatLngFromInput(e.target.value);
+          });
+          latInput.addEventListener('paste', (e) => {
+            const pasted = e.clipboardData?.getData('text') || '';
+            if (!parseLatLngPair(pasted)) return;
+            e.preventDefault();
+            applyLatLngFromInput(pasted);
+          });
+        }
+
         document.getElementById('addSpotBtn').addEventListener('click', () => window.openSpotModal(null));
         document.getElementById('saveSpotBtn').addEventListener('click', async () => {
           const day = getActivePlan()?.days[activeDayIndex];
           if (!day) return;
 
           const plusCodeRaw = normalizePlusCodeText(document.getElementById('spotPlusCodeInput').value);
-          let lat = document.getElementById('spotLatInput').value ? parseFloat(document.getElementById('spotLatInput').value) : '';
-          let lng = document.getElementById('spotLngInput').value ? parseFloat(document.getElementById('spotLngInput').value) : '';
+          const latRaw = document.getElementById('spotLatInput').value.trim();
+          const lngRaw = document.getElementById('spotLngInput').value.trim();
+
+          let lat = '';
+          let lng = '';
+
+          const pairFromLat = parseLatLngPair(latRaw);
+          if (pairFromLat) {
+            lat = pairFromLat.lat;
+            lng = pairFromLat.lng;
+          } else {
+            lat = latRaw !== '' && Number.isFinite(parseFloat(latRaw)) ? parseFloat(latRaw) : '';
+            lng = lngRaw !== '' && Number.isFinite(parseFloat(lngRaw)) ? parseFloat(lngRaw) : '';
+          }
 
           if (plusCodeRaw) {
             const coords = await resolvePlusCodeInput(plusCodeRaw);
