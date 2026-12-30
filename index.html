@@ -463,7 +463,7 @@
     </div>
   </div>
 
-  <!-- スポット編集モーダル -->
+  <!-- スポット編集モーダル（Plus Code主役 + 緯度経度折りたたみ） -->
   <div id="spotModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white dark:bg-[#111a2e] border border-slate-200 dark:border-slate-700 rounded-3xl w-full max-w-md p-6 shadow-2xl space-y-4">
       <div class="flex items-center justify-between">
@@ -494,11 +494,6 @@
         <label class="block space-y-1">
           <span class="text-xs font-bold text-slate-500 dark:text-slate-400">スポット名</span>
           <input id="spotNameInput" type="text" placeholder="例：支笏湖ポロピナイ" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
-        </label>
-
-        <label class="block space-y-1">
-          <span class="text-xs font-bold text-slate-500 dark:text-slate-400">Googleマップ共有URL / テキスト貼り付け</span>
-          <input id="spotMapPasteInput" type="text" placeholder="例: 支笏湖 ポロピナイ https://www.google.com/maps/place/.../@42.7897,141.3195,15z" class="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs focus:outline-none focus:ring-2 focus:ring-orange-500/40">
         </label>
 
         <label class="block space-y-1">
@@ -698,9 +693,7 @@
       function safeReplaceHash(hashStr) {
         try {
           history.replaceState(null, '', hashStr ? `${location.pathname}${location.search}${hashStr}` : `${location.pathname}${location.search}`);
-        } catch (e) {
-          // Safariローカルファイルや制限iframe内では無視して続行
-        }
+        } catch (e) {}
       }
 
       function copyTextToClipboard(text, msg = '共有URLをコピーしました') {
@@ -721,8 +714,15 @@
 
       // Open Location Code (Plus Code) 最小デコーダ
       const OLC_ALPHABET = '23456789CFGHJMPQRVWX';
+      function normalizePlusCodeText(raw) {
+        return String(raw || '')
+          .replace(/＋/g, '+')
+          .replace(/\u3000/g, ' ')
+          .trim();
+      }
+
       function decodePlusCodeFull(code) {
-        const cleaned = String(code || '').trim().split(/\s+/)[0].toUpperCase();
+        const cleaned = normalizePlusCodeText(code).split(/\s+/)[0].toUpperCase();
         const plusIdx = cleaned.indexOf('+');
         if (plusIdx < 4 || plusIdx > 8) return null;
         const body = cleaned.replace(/\+/g, '');
@@ -753,7 +753,7 @@
       }
 
       async function resolvePlusCodeInput(rawInput) {
-        const trimmed = String(rawInput || '').trim();
+        const trimmed = normalizePlusCodeText(rawInput);
         if (!trimmed) return null;
 
         const direct = decodePlusCodeFull(trimmed);
@@ -781,57 +781,6 @@
         } catch (e) {
           return null;
         }
-      }
-
-      function parseGoogleMapShareInput(raw) {
-        const text = String(raw || '').trim();
-        if (!text) return null;
-
-        let name = '';
-        let lat = '';
-        let lng = '';
-        let plusCode = '';
-
-        const placeMatch = text.match(/\/maps\/place\/([^/?#]+)/);
-        if (placeMatch) {
-          try {
-            name = decodeURIComponent(placeMatch[1].replace(/\+/g, ' ')).trim();
-          } catch (e) {
-            name = placeMatch[1].replace(/\+/g, ' ').trim();
-          }
-        }
-
-        const atMatch = text.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
-        const bangMatch = text.match(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/);
-        const qMatch = text.match(/[?&](?:q|query|ll|center)=(-?\d+\.\d+),(-?\d+\.\d+)/);
-        const plainCoordsMatch = text.match(/(?:^|[\s(])(-?\d{1,2}\.\d{3,}),\s*(-?\d{1,3}\.\d{3,})(?:$|[\s),])/);
-
-        const coordMatch = atMatch || bangMatch || qMatch || plainCoordsMatch;
-        if (coordMatch) {
-          lat = Number(parseFloat(coordMatch[1]).toFixed(6));
-          lng = Number(parseFloat(coordMatch[2]).toFixed(6));
-        }
-
-        const fullPlusMatch = text.match(/\b([23456789CFGHJMPQRVWX]{4,8}\+[23456789CFGHJMPQRVWX]{2,3})\b/i);
-        if (fullPlusMatch) {
-          plusCode = fullPlusMatch[1].toUpperCase();
-        } else {
-          const shortPlusMatch = text.match(/\b([23456789CFGHJMPQRVWX]{2,6}\+[23456789CFGHJMPQRVWX]{2,3})(?:\s+([^\n\r]+))?/i);
-          if (shortPlusMatch) {
-            plusCode = shortPlusMatch[2] ? `${shortPlusMatch[1].toUpperCase()} ${shortPlusMatch[2].trim()}` : shortPlusMatch[1].toUpperCase();
-          }
-        }
-
-        if (!name) {
-          const withoutUrl = text.replace(/https?:\/\/\S+/g, '').replace(plusCode, '').trim();
-          const candidate = withoutUrl.split(/[\n\r・|]/)[0]?.trim();
-          if (candidate && !/^-?\d+\.\d+,\s*-?\d+\.\d+$/.test(candidate)) {
-            name = candidate;
-          }
-        }
-
-        const isShortLink = /https?:\/\/(?:maps\.app\.goo\.gl|goo\.gl\/maps)\b/i.test(text);
-        return { name, lat, lng, plusCode, isShortLink };
       }
 
       // Base64URL UTF-8 安全エンコード/デコード
@@ -1606,7 +1555,6 @@
         editingSpotIndex = idx;
         const day = getActivePlan()?.days[activeDayIndex];
         const coordsDetails = document.getElementById('spotCoordsDetails');
-        document.getElementById('spotMapPasteInput').value = '';
         if (idx === null) {
           document.getElementById('spotModalTitle').textContent = 'スポットを追加';
           document.getElementById('spotTimeInput').value = '10:00';
@@ -2069,33 +2017,12 @@
           });
         });
 
-        document.getElementById('spotMapPasteInput').addEventListener('input', (e) => {
-          const parsed = parseGoogleMapShareInput(e.target.value);
-          if (!parsed) return;
-
-          const nameEl = document.getElementById('spotNameInput');
-          const plusEl = document.getElementById('spotPlusCodeInput');
-          const latEl = document.getElementById('spotLatInput');
-          const lngEl = document.getElementById('spotLngInput');
-          const detailsEl = document.getElementById('spotCoordsDetails');
-
-          if (parsed.name && !nameEl.value.trim()) nameEl.value = parsed.name;
-          if (parsed.plusCode) plusEl.value = parsed.plusCode;
-          if (parsed.lat !== '' && parsed.lng !== '') {
-            latEl.value = parsed.lat;
-            lngEl.value = parsed.lng;
-            if (detailsEl) detailsEl.open = true;
-          } else if (parsed.isShortLink) {
-            showToast('短縮URLは座標を含まないため、Plus Codeか緯度経度を貼ってください');
-          }
-        });
-
         document.getElementById('addSpotBtn').addEventListener('click', () => window.openSpotModal(null));
         document.getElementById('saveSpotBtn').addEventListener('click', async () => {
           const day = getActivePlan()?.days[activeDayIndex];
           if (!day) return;
 
-          const plusCodeRaw = document.getElementById('spotPlusCodeInput').value.trim();
+          const plusCodeRaw = normalizePlusCodeText(document.getElementById('spotPlusCodeInput').value);
           let lat = document.getElementById('spotLatInput').value ? parseFloat(document.getElementById('spotLatInput').value) : '';
           let lng = document.getElementById('spotLngInput').value ? parseFloat(document.getElementById('spotLngInput').value) : '';
 
