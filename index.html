@@ -1,69 +1,54 @@
-<!DOCTYPE html>
-<html lang="ja" class="dark">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>MotoPlan - バイクツーリング計画ツール</title>
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+  import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-  <!-- Tailwind CSS CDN -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['"Plus Jakarta Sans"', '"Noto Sans JP"', 'sans-serif'],
-            mono: ['"JetBrains Mono"', 'monospace'],
-          }
-        }
+  const firebaseConfig = {
+    apiKey: "AIzaSyDIF3XjlxYZzvXiX56gjju_kOh5ppcpsjw",
+    authDomain: "motoplan-sync.firebaseapp.com",
+    projectId: "motoplan-sync",
+    storageBucket: "motoplan-sync.firebasestorage.app",
+    messagingSenderId: "516678506748",
+    appId: "1:516678506748:web:d987819293a42753191f79"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+  const roomId = new URLSearchParams(location.search).get("room") || "default";
+  const planRef = doc(db, "plans", roomId);
+  const clientId = crypto.randomUUID ? crypto.randomUUID() : String(Math.random());
+
+  let timer = null;
+  let applyingRemote = false;
+
+  // 既存の保存処理から呼ぶ：saveToCloud(plansArray)
+  window.saveToCloud = function(plans) {
+    if (applyingRemote) return;
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      setDoc(planRef, {
+        plans,
+        updatedBy: clientId,
+        updatedAt: Date.now()
+      }, { merge: true }).catch(() => {});
+    }, 600);
+  };
+
+  // 受信時：入力中（focus中）は再描画せず、既存の描画関数があれば呼ぶ
+  onSnapshot(planRef, (snap) => {
+    if (!snap.exists()) return;
+    const data = snap.data();
+    if (!data || data.updatedBy === clientId) return;
+    const active = document.activeElement;
+    const typing = active && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName);
+    if (typing) return;
+
+    applyingRemote = true;
+    try {
+      if (typeof window.onRemotePlans === "function") {
+        window.onRemotePlans(data.plans || []);
       }
-    };
-  </script>
-
-  <!-- Google Fonts -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Noto+Sans+JP:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
-
-  <!-- Leaflet.js CDN -->
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-
-  <style>
-    body {
-      font-family: 'Plus Jakarta Sans', 'Noto Sans JP', sans-serif;
-      -webkit-font-smoothing: antialiased;
+    } finally {
+      applyingRemote = false;
     }
-    .tabular-nums { font-variant-numeric: tabular-nums; }
-    .no-scrollbar::-webkit-scrollbar { display: none; }
-    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-
-    /* ヒーローの繊細なグリッド・トポグラフィック風背景 */
-    .hero-bg {
-      background-image:
-        radial-gradient(circle at 88% 18%, rgba(245, 158, 11, 0.16), transparent 42%),
-        radial-gradient(circle at 10% 85%, rgba(14, 165, 233, 0.12), transparent 40%),
-        linear-gradient(to right, rgba(148, 163, 184, 0.08) 1px, transparent 1px),
-        linear-gradient(to bottom, rgba(148, 163, 184, 0.08) 1px, transparent 1px);
-      background-size: 100% 100%, 100% 100%, 28px 28px, 28px 28px;
-    }
-
-    /* カードホバーアニメーション */
-    .plan-card {
-      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, border-color 0.2s ease;
-    }
-    .plan-card:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 14px 28px -10px rgba(15, 23, 42, 0.18);
-    }
-    .dark .plan-card:hover {
-      box-shadow: 0 16px 32px -12px rgba(0, 0, 0, 0.55);
-    }
-
-    #leafletMap {
-      z-index: 1;
-      border-radius: 1rem;
-    }
-    .leaflet-popup-content-wrapper {
-      border-radius: 0.75rem
+  });
+</script>
